@@ -1,0 +1,18 @@
+[project]
+name = "lakehouse"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "databricks-sql-connector>=4.11.0",
+    "dotenv>=0.9.9",
+    "fastapi>=0.168.1",
+    "ipykernel>=7.4.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "pyiceberg[pyarrow,pyiceberg-core]>=0.12.0",
+    "s3fs>=2026.9.0",
+    "uvicorn[standard]>=0.58.0",
+]
