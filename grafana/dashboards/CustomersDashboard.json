@@ -4,18 +4,18 @@
   "metadata": {
     "name": "ad8jhtc",
     "namespace": "default",
-    "uid": "65990fb6-2e21-4dc2-bbec-ffb1562bfcd6",
-    "resourceVersion": "1797511069778998",
-    "generation": 114,
-    "creationTimestamp": "2026-12-13T20:58:19Z",
+    "uid": "cebb33ae-f876-4209-a4eb-4c576704d4c2",
+    "resourceVersion": "1797783703525002",
+    "generation": 27,
+    "creationTimestamp": "2026-12-20T15:10:52Z",
     "labels": {
-      "grafana.app/deprecatedInternalID": "2010892944846848"
+      "grafana.app/deprecatedInternalID": "4261990814195712"
     },
     "annotations": {
-      "grafana.app/createdBy": "user:bg76kgctt6874a",
+      "grafana.app/createdBy": "user:bg7r8htrnmt4wf",
       "grafana.app/saved-from-ui": "Grafana v13.4.0 (e360c799ed)",
-      "grafana.app/updatedBy": "user:bg76kgctt6874a",
-      "grafana.app/updatedTimestamp": "2026-12-17T12:37:49Z"
+      "grafana.app/updatedBy": "user:bg7r8htrnmt4wf",
+      "grafana.app/updatedTimestamp": "2026-12-20T16:21:43Z"
     }
   },
   "spec": {
@@ -47,7 +47,7 @@
         "kind": "Panel",
         "spec": {
           "id": 2,
-          "title": "Energy Consumptions",
+          "title": "Power Consumption",
           "description": "",
           "links": [],
           "data": {
@@ -62,11 +62,11 @@
                       "group": "trino-datasource",
                       "version": "v0",
                       "datasource": {
-                        "name": "fg76krrrdtmgwf"
+                        "name": "bg7st301kdwxsd"
                       },
                       "spec": {
                         "format": 0,
-                        "rawSQL": "WITH all_readings AS (\n    SELECT\n        date_trunc('second', event_timestamp) AS event_timestamp,\n        measurement,\n        device_id\n    FROM local_lake.iot.sensor_readings),\n\ndevice_averages AS (\n    SELECT\n        event_timestamp,\n        device_id,\n        AVG(measurement) OVER (PARTITION BY device_id ORDER BY to_unixtime(event_timestamp) RANGE BETWEEN 6 PRECEDING AND CURRENT ROW) AS avg_measurement\n    FROM all_readings),\n\nglobal_averages AS (\n    SELECT\n        -- Considering 3 minutes of buffering\n        date_trunc('minute', event_timestamp) - (3 + (minute(event_timestamp) % 4)) * INTERVAL '1' MINUTE AS bucket_time,\n        AVG(avg_measurement) AS global_average\n    FROM device_averages\n    --WHERE event_timestamp < date_trunc('minute', current_timestamp) - 20000 * INTERVAL '1' MINUTE\n    WHERE event_timestamp < date_trunc('minute', current_timestamp) - (minute(current_timestamp) % 4) * INTERVAL '1' MINUTE\n    GROUP BY 1\n),\n\nsmoothed_global AS (\n    SELECT\n        bucket_time AS event_timestamp,\n        AVG(global_average) OVER (ORDER BY bucket_time ROWS BETWEEN 5 PRECEDING AND CURRENT ROW) AS smoothed_average\n    FROM global_averages\n),\n\n-- Resolve selected customers into their devices\nselected_customer_devices AS (\n    SELECT\n        customer_id,\n        energy_device_id AS device_id\n    FROM local_lake.iot.customers\n    WHERE customer_id IN (${Customers:sqlstring}))\n\n-- Individual device series for selected customers\nSELECT\n    d.event_timestamp AS time,\n    d.avg_measurement AS value,\n    c.customer_id AS metric\nFROM device_averages d\nJOIN selected_customer_devices c\n    ON d.device_id = c.device_id\n\nUNION ALL\n\n-- Overall average across all devices\nSELECT\n    event_timestamp AS time,\n    smoothed_average AS value,\n    'Overall average' AS metric\nFROM smoothed_global\n\nORDER BY time, metric"
+                        "rawSQL": "WITH all_readings AS (\n    SELECT\n        date_trunc('second', event_timestamp) AS event_timestamp,\n        measurement,\n        device_id\n    FROM local_lake.iot.sensor_readings),\n\ndevice_averages AS (\n    SELECT\n        event_timestamp,\n        device_id,\n        AVG(measurement) OVER (PARTITION BY device_id ORDER BY to_unixtime(event_timestamp) RANGE BETWEEN 3 PRECEDING AND CURRENT ROW) AS avg_measurement\n    FROM all_readings),\n\nglobal_averages AS (\n    SELECT\n        -- Considering 3 minutes of buffering\n        date_trunc('minute', event_timestamp) - (15 + (minute(event_timestamp) % 15)) * INTERVAL '1' MINUTE AS bucket_time,\n        AVG(avg_measurement) AS global_average\n    FROM device_averages\n    --WHERE event_timestamp < date_trunc('minute', current_timestamp) - 20000 * INTERVAL '1' MINUTE\n    WHERE event_timestamp < date_trunc('minute', current_timestamp) - (minute(current_timestamp) % 15) * INTERVAL '1' MINUTE\n    GROUP BY 1\n),\n\nsmoothed_global AS (\n    SELECT\n        bucket_time AS event_timestamp,\n        AVG(global_average) OVER (ORDER BY bucket_time ROWS BETWEEN 5 PRECEDING AND CURRENT ROW) AS smoothed_average\n    FROM global_averages\n),\n\n-- Resolve selected customers into their devices\nselected_customer_devices AS (\n    SELECT\n        customer_id,\n        energy_device_id AS device_id\n    FROM local_lake.iot.customers\n    WHERE customer_id IN (${Customers:sqlstring}))\n\n-- Individual device series for selected customers\nSELECT\n    d.event_timestamp AS time,\n    d.avg_measurement AS value,\n    c.customer_id AS metric\nFROM device_averages d\nJOIN selected_customer_devices c\n    ON d.device_id = c.device_id\n\nUNION ALL\n\n-- Overall average across all devices\nSELECT\n    event_timestamp AS time,\n    smoothed_average AS value,\n    'Overall average' AS metric\nFROM smoothed_global\n\nORDER BY time, metric"
                       }
                     },
                     "refId": "A",
@@ -159,11 +159,127 @@
           }
         }
       },
-      "panel-3": {
+      "panel-4": {
         "kind": "Panel",
         "spec": {
-          "id": 3,
-          "title": "Energy consumption",
+          "id": 4,
+          "title": "Water Flow",
+          "description": "",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "trino-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "bg7st301kdwxsd"
+                      },
+                      "spec": {
+                        "format": 0,
+                        "rawSQL": "WITH all_readings AS (\n    SELECT\n        date_trunc('second', event_timestamp) AS event_timestamp,\n        measurement,\n        device_id\n    FROM databricks.iot.sensor_readings),\n\ndevice_averages AS (\n    SELECT\n        event_timestamp,\n        device_id,\n        AVG(measurement) OVER (PARTITION BY device_id ORDER BY to_unixtime(event_timestamp) RANGE BETWEEN 2 PRECEDING AND CURRENT ROW) AS avg_measurement\n    FROM all_readings),\n\nglobal_averages AS (\n    SELECT\n        -- Considering 3 minutes of buffering\n        date_trunc('minute', event_timestamp) - (20 + (minute(event_timestamp) % 20)) * INTERVAL '1' MINUTE AS bucket_time,\n        AVG(avg_measurement) AS global_average\n    FROM device_averages\n    --WHERE event_timestamp < date_trunc('minute', current_timestamp) - 20000 * INTERVAL '1' MINUTE\n    WHERE event_timestamp < date_trunc('minute', current_timestamp) - (minute(current_timestamp) % 20) * INTERVAL '1' MINUTE\n    GROUP BY 1\n),\n\nsmoothed_global AS (\n    SELECT\n        bucket_time AS event_timestamp,\n        AVG(global_average) OVER (ORDER BY bucket_time ROWS BETWEEN 5 PRECEDING AND CURRENT ROW) AS smoothed_average\n    FROM global_averages\n),\n\n-- Resolve selected customers into their devices\nselected_customer_devices AS (\n    SELECT\n        customer_id,\n        water_device_id AS device_id\n    FROM local_lake.iot.customers\n    WHERE customer_id IN (${Customers:sqlstring}))\n\n-- Individual device series for selected customers\nSELECT\n    d.event_timestamp AS time,\n    d.avg_measurement AS value,\n    c.customer_id AS metric\nFROM device_averages d\nJOIN selected_customer_devices c\n    ON d.device_id = c.device_id\n\nUNION ALL\n\n-- Overall average across all devices\nSELECT\n    event_timestamp AS time,\n    smoothed_average AS value,\n    'Overall average' AS metric\nFROM smoothed_global\n\nORDER BY time, metric"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "13.4.0",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "enableFacetedFilter": true,
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "Instantaneous Flow (m³/s)",
+                    "axisPlacement": "left",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineStyle": {
+                      "fill": "solid"
+                    },
+                    "lineWidth": 1,
+                    "pointSize": 1,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "auto",
+                    "showValues": false,
+                    "spanNulls": true,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "id": 5,
+          "title": "Energy Consumption",
           "description": "Energy consumption",
           "links": [],
           "data": {
@@ -178,7 +294,7 @@
                       "group": "trino-datasource",
                       "version": "v0",
                       "datasource": {
-                        "name": "fg76krrrdtmgwf"
+                        "name": "bg7st301kdwxsd"
                       },
                       "spec": {
                         "rawSQL": "WITH bounds AS (\n    SELECT\n        CAST($__timeFrom() AS TIMESTAMP(3)) AS start_time,\n        CAST($__timeTo() AS TIMESTAMP(3)) AS end_time),\n\nselected_customers AS (\n    SELECT\n        customer_id,\n        customer_name,\n        energy_device_id AS device_id\n    FROM local_lake.iot.customers\n    WHERE customer_id IN (${Customers:sqlstring})),\n\n-- Last reading before the analysis period, per device\nbefore_start AS (\n    SELECT device_id, event_timestamp, measurement\n    FROM (\n        SELECT\n            r.device_id,\n            r.event_timestamp,\n            r.measurement,\n            ROW_NUMBER() OVER (PARTITION BY r.device_id ORDER BY r.event_timestamp DESC) AS rn\n        FROM local_lake.iot.sensor_readings r\n        CROSS JOIN bounds b\n        WHERE r.event_timestamp < b.start_time\n    )\n    WHERE rn = 1\n),\n\n-- Readings inside the analysis period\nduring_period AS (\n    SELECT\n        r.device_id,\n        r.event_timestamp,\n        r.measurement\n    FROM local_lake.iot.sensor_readings r\n    CROSS JOIN bounds b\n    WHERE r.event_timestamp >= b.start_time AND r.event_timestamp <= b.end_time),\n\n-- First reading after the analysis period, per device\nafter_end AS (\n    SELECT device_id, event_timestamp, measurement\n    FROM (\n        SELECT\n            r.device_id,\n            r.event_timestamp,\n            r.measurement,\n            ROW_NUMBER() OVER (PARTITION BY r.device_id ORDER BY r.event_timestamp) AS rn\n        FROM local_lake.iot.sensor_readings r\n        CROSS JOIN bounds b\n        WHERE r.event_timestamp > b.end_time\n    )\n    WHERE rn = 1\n),\n\nall_readings AS (\n    SELECT * FROM before_start\n    UNION ALL\n    SELECT * FROM during_period\n    UNION ALL\n    SELECT * FROM after_end),\n\nreadings_with_next AS (\n    SELECT\n        device_id,\n        event_timestamp,\n        measurement,\n        LEAD(event_timestamp) OVER (PARTITION BY device_id ORDER BY event_timestamp) AS next_timestamp,\n        LEAD(measurement) OVER (PARTITION BY device_id ORDER BY event_timestamp) AS next_measurement\n    FROM all_readings),\n\n-- Clip each integration interval to the analysis boundaries\nintervals AS (\n    SELECT\n        r.*,\n        GREATEST(r.event_timestamp, b.start_time) AS interval_start,\n        LEAST(r.next_timestamp, b.end_time) AS interval_end,\n        date_diff('millisecond', r.event_timestamp, r.next_timestamp) AS original_duration_ms\n    FROM readings_with_next r\n    CROSS JOIN bounds b\n    WHERE r.next_timestamp IS NOT NULL\n      AND r.next_timestamp > r.event_timestamp\n      AND r.event_timestamp < b.end_time\n      AND r.next_timestamp > b.start_time),\n\n-- Trapezoidal integration, interpolating power at the boundaries\nenergy_by_device AS (\n    SELECT\n        device_id,\n        SUM(\n            (\n                (\n                    measurement\n                    + (next_measurement - measurement) * date_diff('millisecond', event_timestamp, interval_start) / CAST(original_duration_ms AS DOUBLE)\n                )\n                +\n                (\n                    measurement\n                    + (next_measurement - measurement) * date_diff('millisecond', event_timestamp, interval_end) / CAST(original_duration_ms AS DOUBLE)\n                )\n            ) / 2.0\n            *\n            date_diff('millisecond', interval_start, interval_end) / 3600000.0\n        ) AS energy_kwh\n    FROM intervals\n    GROUP BY device_id\n),\n\n-- Consumption for selected customers\ncustomer_energy AS (\n    SELECT\n        c.customer_id,\n        c.customer_name,\n        COALESCE(e.energy_kwh, 0) AS energy_kwh\n    FROM selected_customers c\n    LEFT JOIN energy_by_device e\n        ON c.device_id = e.device_id\n),\n\n-- Average consumption across every device\noverall_energy AS (\n    SELECT COALESCE(AVG(energy_kwh), 0) AS energy_kwh\n    FROM energy_by_device\n)\n\nSELECT\n    customer_name AS customer,\n    energy_kwh\nFROM customer_energy\n\nUNION ALL\n\nSELECT\n    'Average Customer' AS customer,\n    energy_kwh\nFROM overall_energy\n\nORDER BY customer;"
@@ -242,19 +358,103 @@
             }
           }
         }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "id": 6,
+          "title": "Water Consumption",
+          "description": "Water Consumption",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "trino-datasource",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "bg7st301kdwxsd"
+                      },
+                      "spec": {
+                        "rawSQL": "WITH bounds AS (\n    SELECT\n        CAST($__timeFrom() AS TIMESTAMP(3)) AS start_time,\n        CAST($__timeTo() AS TIMESTAMP(3)) AS end_time),\n\nselected_customers AS (\n    SELECT\n        customer_id,\n        customer_name,\n        water_device_id AS device_id\n    FROM local_lake.iot.customers\n    WHERE customer_id IN (${Customers:sqlstring})),\n\n-- Last reading before the analysis period, per device\nbefore_start AS (\n    SELECT device_id, event_timestamp, measurement\n    FROM (\n        SELECT\n            r.device_id,\n            r.event_timestamp,\n            r.measurement,\n            ROW_NUMBER() OVER (PARTITION BY r.device_id ORDER BY r.event_timestamp DESC) AS rn\n        FROM databricks.iot.sensor_readings r\n        CROSS JOIN bounds b\n        WHERE r.event_timestamp < b.start_time\n    )\n    WHERE rn = 1\n),\n\n-- Readings inside the analysis period\nduring_period AS (\n    SELECT\n        r.device_id,\n        r.event_timestamp,\n        r.measurement\n    FROM databricks.iot.sensor_readings r\n    CROSS JOIN bounds b\n    WHERE r.event_timestamp >= b.start_time AND r.event_timestamp <= b.end_time),\n\n-- First reading after the analysis period, per device\nafter_end AS (\n    SELECT device_id, event_timestamp, measurement\n    FROM (\n        SELECT\n            r.device_id,\n            r.event_timestamp,\n            r.measurement,\n            ROW_NUMBER() OVER (PARTITION BY r.device_id ORDER BY r.event_timestamp) AS rn\n        FROM databricks.iot.sensor_readings r\n        CROSS JOIN bounds b\n        WHERE r.event_timestamp > b.end_time\n    )\n    WHERE rn = 1\n),\n\nall_readings AS (\n    SELECT * FROM before_start\n    UNION ALL\n    SELECT * FROM during_period\n    UNION ALL\n    SELECT * FROM after_end),\n\nreadings_with_next AS (\n    SELECT\n        device_id,\n        event_timestamp,\n        measurement,\n        LEAD(event_timestamp) OVER (PARTITION BY device_id ORDER BY event_timestamp) AS next_timestamp,\n        LEAD(measurement) OVER (PARTITION BY device_id ORDER BY event_timestamp) AS next_measurement\n    FROM all_readings),\n\n-- Clip each integration interval to the analysis boundaries\nintervals AS (\n    SELECT\n        r.*,\n        GREATEST(r.event_timestamp, b.start_time) AS interval_start,\n        LEAST(r.next_timestamp, b.end_time) AS interval_end,\n        date_diff('millisecond', r.event_timestamp, r.next_timestamp) AS original_duration_ms\n    FROM readings_with_next r\n    CROSS JOIN bounds b\n    WHERE r.next_timestamp IS NOT NULL\n      AND r.next_timestamp > r.event_timestamp\n      AND r.event_timestamp < b.end_time\n      AND r.next_timestamp > b.start_time),\n\n-- Trapezoidal integration, interpolating flow at the boundaries\nenergy_by_device AS (\n    SELECT\n        device_id,\n        SUM(\n            (\n                (\n                    measurement\n                    + (next_measurement - measurement) * date_diff('millisecond', event_timestamp, interval_start) / CAST(original_duration_ms AS DOUBLE)\n                )\n                +\n                (\n                    measurement\n                    + (next_measurement - measurement) * date_diff('millisecond', event_timestamp, interval_end) / CAST(original_duration_ms AS DOUBLE)\n                )\n            ) / 2.0\n            *\n            date_diff('millisecond', interval_start, interval_end) / 1000.0\n        ) AS volume_m3\n    FROM intervals\n    GROUP BY device_id\n),\n\n-- Consumption for selected customers\ncustomer_energy AS (\n    SELECT\n        c.customer_id,\n        c.customer_name,\n        COALESCE(e.volume_m3, 0) AS volume_m3\n    FROM selected_customers c\n    LEFT JOIN energy_by_device e\n        ON c.device_id = e.device_id\n),\n\n-- Average consumption across every device\noverall_energy AS (\n    SELECT COALESCE(AVG(volume_m3), 0) AS volume_m3\n    FROM energy_by_device\n)\n\nSELECT\n    customer_name AS customer,\n    volume_m3\nFROM customer_energy\n\nUNION ALL\n\nSELECT\n    'Average Customer' AS customer,\n    volume_m3\nFROM overall_energy\n\nORDER BY customer;"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "13.4.0",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": true
+                },
+                "showPercentChange": false,
+                "textMode": "auto",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "m3",
+                  "decimals": 1,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": 0,
+                        "color": "green"
+                      },
+                      {
+                        "value": 80,
+                        "color": "red"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "thresholds",
+                    "fixedColor": "#ad46ff"
+                  }
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
       }
     },
     "layout": {
-      "kind": "AutoGridLayout",
+      "kind": "GridLayout",
       "spec": {
-        "maxColumnCount": 3,
-        "columnWidthMode": "standard",
-        "rowHeightMode": "standard",
-        "fillScreen": true,
         "items": [
           {
-            "kind": "AutoGridLayoutItem",
+            "kind": "GridLayoutItem",
             "spec": {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 12,
               "element": {
                 "kind": "ElementReference",
                 "name": "panel-2"
@@ -262,11 +462,41 @@
             }
           },
           {
-            "kind": "AutoGridLayoutItem",
+            "kind": "GridLayoutItem",
             "spec": {
+              "x": 12,
+              "y": 0,
+              "width": 11,
+              "height": 12,
               "element": {
                 "kind": "ElementReference",
-                "name": "panel-3"
+                "name": "panel-5"
+              }
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "x": 0,
+              "y": 12,
+              "width": 12,
+              "height": 12,
+              "element": {
+                "kind": "ElementReference",
+                "name": "panel-4"
+              }
+            }
+          },
+          {
+            "kind": "GridLayoutItem",
+            "spec": {
+              "x": 12,
+              "y": 12,
+              "width": 11,
+              "height": 12,
+              "element": {
+                "kind": "ElementReference",
+                "name": "panel-6"
               }
             }
           }
@@ -325,7 +555,7 @@
             "group": "trino-datasource",
             "version": "v0",
             "datasource": {
-              "name": "fg76krrrdtmgwf"
+              "name": "bg7st301kdwxsd"
             },
             "spec": {
               "rawSQL": "SELECT DISTINCT customer_id\r\nFROM local_lake.iot.customers\r\nORDER BY customer_id",

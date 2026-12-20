@@ -28,7 +28,7 @@ NUM_THREADS = 10
 READING_INTERVAL = 0.01
 BATCH_INTERVAL = 90
 MAX_BATCH_SIZE = 50000
-TIME_JUMPS_IN_SECS = 120
+TIME_JUMPS_IN_SECS = 600
 
 # Arrow schema matching your existing Iceberg table.
 ARROW_SCHEMA = pa.schema([
